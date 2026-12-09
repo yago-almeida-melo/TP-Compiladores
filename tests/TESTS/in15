@@ -1,0 +1,25 @@
+PUSH 5
+STORE n
+CALL OUTER # n = 5*10 + 1
+LOAD n
+PRINT
+POP
+# no HALT here: execution falls through into OUTER without a CALL
+
+OUTER:
+LOAD n
+PUSH 10
+MUL
+STORE n
+CALL INNER # nested call; INNER updates the same global n
+LOAD n
+PRINT
+POP
+RET # 2nd pass: nothing to return to
+
+INNER:
+LOAD n
+PUSH 1
+ADD
+STORE n
+RET

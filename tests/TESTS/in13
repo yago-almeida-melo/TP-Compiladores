@@ -1,0 +1,49 @@
+# triangle: for i in 1..3, for j in 1..i, print 10*i + j; then print how many were printed
+PUSH 0
+STORE count
+PUSH 1
+STORE i
+
+LABEL outer
+ LOAD i
+ PUSH 3
+ GT
+ JNZ done # i > 3 -> leave both loops
+ PUSH 1
+ STORE j
+inner:
+ LOAD j
+ LOAD i
+ LE
+ JZ next_row # j > i -> next row
+ LOAD i
+ PUSH 10
+ MUL
+ LOAD j
+ ADD
+ PRINT
+ POP
+ LOAD count
+ PUSH 1
+ ADD
+ STORE count
+ LOAD j
+ PUSH 1
+ ADD
+ STORE j
+ JMP inner
+
+LABEL next_row
+ LOAD i
+ PUSH 1
+ ADD
+ STORE i
+ JMP outer
+
+done:
+ LOAD count
+ PRINT
+ JMP end # end is the very last line, so nothing after this runs
+ PUSH 999
+ PRINT
+end:

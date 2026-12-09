@@ -1,0 +1,31 @@
+# numeric targets are 4 * (0-based line index); comment, blank and label lines count
+PUSH 3
+STORE k
+JMP 32
+
+PUSH -1
+PRINT
+LOOP:
+LOAD k
+PRINT
+PUSH 1
+SUB
+STORE k
+LOAD k
+JNZ 28
+CALL 84 # BUMP
+JMP 112
+PUSH 7
+PRINT
+HALT
+
+BUMP:
+PRINT
+PUSH 4
+ADD
+RET
+
+# landing pad: only reached if return-address arithmetic is wrong
+PUSH -2
+PRINT
+HALT
