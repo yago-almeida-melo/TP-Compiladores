@@ -70,33 +70,27 @@ public class Main {
     }
 
     private static class Instrucao {
-
         final String nome;
         final String argumento;
         final int valor;
         Integer resultadoDoBloco;
 
+        // Guarda o nome e o argumento da instrução e converte o valor de PUSH para int.
         Instrucao(String nome, String argumento) {
             this.nome = nome;
             this.argumento = argumento;
-            this.valor = nome.equals("PUSH") ? lerInteiro(argumento, "invalid value") : 0;
+            this.valor = nome.equals("PUSH") ? lerInt(argumento, "invalid value") : 0;
         }
     }
 
     private static class Interpretador {
-
-        static final List<String> COM_ARGUMENTO = Arrays.asList(
-                "PUSH", "STORE", "LOAD", "JMP", "JZ", "JNZ", "CALL", "LABEL");
-        static final List<String> SEM_ARGUMENTO = Arrays.asList(
-                "NOP", "POP", "NEG", "HALT", "RET", "READ", "PRINT");
-        static final List<String> BINARIAS = Arrays.asList(
-                "ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NEQ", "LT", "GT", "LE", "GE");
-
+        static final List<String> COM_ARGUMENTO = Arrays.asList("PUSH", "STORE", "LOAD", "JMP", "JZ", "JNZ", "CALL", "LABEL");
+        static final List<String> SEM_ARGUMENTO = Arrays.asList("NOP", "POP", "NEG", "HALT", "RET", "READ", "PRINT");
+        static final List<String> BINARIAS = Arrays.asList("ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NEQ", "LT", "GT", "LE", "GE");
         final List<Instrucao> codigo = new ArrayList<>();
         final Map<String, Integer> rotulos = new HashMap<>();
-
-        final boolean otimizar;
         final Map<String, Integer> variaveis = new HashMap<>();
+        final boolean otimizar;
         int[] pilha;
         int topo = -1;
         int pc;
@@ -104,13 +98,18 @@ public class Main {
         long blocosOtimizados;
         boolean jaImprimiu;
 
+        // Define se o interpretador vai otimizar operações com constantes.
         Interpretador(boolean otimizar) {
             this.otimizar = otimizar;
         }
 
+        // Carrega o bytecode e separa os dados de READ quando eles vêm na mesma entrada.
         String carregarPrograma(BufferedReader fonte, boolean dadosNaMesmaEntrada) throws IOException {
             String linha;
             while ((linha = fonte.readLine()) != null) {
+                if (codigo.isEmpty() && linha.startsWith("\uFEFF")) {
+                    linha = linha.substring(1);
+                }
                 String trecho = semComentario(linha);
                 String texto = trecho.trim();
                 if (dadosNaMesmaEntrada) {
@@ -126,6 +125,7 @@ public class Main {
             return "";
         }
 
+        // Converte uma linha em instrução e registra o rótulo, se houver.
         void adicionarLinha(String linha) {
             int doisPontos = linha.indexOf(':');
             if (doisPontos >= 0) {
@@ -133,7 +133,7 @@ public class Main {
                 linha = linha.substring(doisPontos + 1).trim();
             }
             if (linha.isEmpty()) {
-                // Até uma linha vazia ocupa endereço no bytecode, por isso ela vira NOP.
+                // Linha vazia ocupa endereço no bytecode, por isso ela vira NOP.
                 linha = "NOP";
             }
             String[] partes = linha.split("\\s+", 3);
@@ -159,6 +159,7 @@ public class Main {
             codigo.add(new Instrucao(nome, argumento));
         }
 
+        // Pré-calcula a operação quando os dois operandos vêm de instruções PUSH consecutivas.
         void dobrarUltimosPush(String operacao) {
             int n = codigo.size();
             if (n < 2) {
@@ -170,12 +171,13 @@ public class Main {
                 return;
             }
             if (b.valor == 0 && (operacao.equals("DIV") || operacao.equals("MOD"))) {
-                // Só há erro se o programa chegar a essa divisão durante a execução.
+                // Divisão por zero
                 return;
             }
             a.resultadoDoBloco = calcular(operacao, a.valor, b.valor);
         }
 
+        // Valida o nome do rótulo e o associa à posição atual no código.
         void registrarRotulo(String nome) {
             if (nome.isEmpty()) {
                 throw new ErroBytecode("invalid instruction");
@@ -193,17 +195,19 @@ public class Main {
             rotulos.put(nome, codigo.size());
         }
 
+        // Localiza a instrução de destino a partir de um rótulo ou endereço em bytes.
         int destino(String argumento) {
             Integer linha = rotulos.get(argumento);
             if (linha != null) {
                 return linha;
             }
             if (inteiroDecimal(argumento)) {
-                return indiceDoEndereco(lerInteiro(argumento, "invalid address"));
+                return indiceDoEndereco(lerInt(argumento, "invalid address"));
             }
             throw new ErroBytecode("undefined label");
         }
 
+        // Valida o endereço em bytes e o converte em índice de linha.
         int indiceDoEndereco(int endereco) {
             int linha = endereco / BYTES_POR_LINHA;
             if (endereco < 0 || endereco % BYTES_POR_LINHA != 0 || linha > codigo.size()) {
@@ -212,6 +216,7 @@ public class Main {
             return linha;
         }
 
+        // Executa as instruções até encontrar HALT, chegar ao fim do código ou ocorrer um erro.
         void executar(Reader dados, int capacidade) {
             pilha = new int[capacidade];
             Scanner entrada = new Scanner(dados);
@@ -275,7 +280,7 @@ public class Main {
                         if (!entrada.hasNext()) {
                             throw new ErroBytecode("invalid input");
                         }
-                        empilhar(lerInteiro(entrada.next(), "invalid input"));
+                        empilhar(lerInt(entrada.next(), "invalid input"));
                         break;
                     case "PRINT":
                         if (topo >= 0) {
@@ -292,6 +297,7 @@ public class Main {
             }
         }
 
+        // Acrescenta um valor ao topo da pilha ou sinaliza que ela está cheia.
         void empilhar(int valor) {
             if (topo + 1 == pilha.length) {
                 throw new ErroBytecode("stack overflow");
@@ -299,6 +305,7 @@ public class Main {
             pilha[++topo] = valor;
         }
 
+        // Remove e devolve o valor do topo ou sinaliza que a pilha está vazia.
         int desempilhar() {
             if (topo < 0) {
                 throw new ErroBytecode("stack underflow");
@@ -306,6 +313,7 @@ public class Main {
             return pilha[topo--];
         }
 
+        // Escreve na saída e separa os resultados por quebras de linha.
         void escrever(String texto) {
             if (jaImprimiu) {
                 System.out.print('\n');
@@ -316,6 +324,7 @@ public class Main {
         }
     }
 
+    // Aplica uma operação aritmética ou uma comparação 
     private static int calcular(String operador, int a, int b) {
         switch (operador) {
             case "ADD":
@@ -347,7 +356,8 @@ public class Main {
         }
     }
 
-    private static int lerInteiro(String texto, String erro) {
+    // Converte o texto em inteiro de 32 bits ou lança o erro indicado.
+    private static int lerInt(String texto, String erro) {
         try {
             return Integer.parseInt(texto);
         } catch (NumberFormatException e) {
@@ -355,6 +365,7 @@ public class Main {
         }
     }
 
+    // Verifica se o texto contém apenas dígitos, com sinal opcional no início.
     private static boolean inteiroDecimal(String texto) {
         int inicio = texto.startsWith("+") || texto.startsWith("-") ? 1 : 0;
         if (inicio == texto.length()) {
@@ -369,6 +380,7 @@ public class Main {
         return true;
     }
 
+    // Verifica se todas as palavras da linha representam inteiros decimais.
     private static boolean linhaDeInteiros(String linha) {
         for (String palavra : linha.split("\\s+")) {
             if (!inteiroDecimal(palavra)) {
@@ -378,6 +390,7 @@ public class Main {
         return true;
     }
 
+    // Reúne os dados para READ e descarta os comentários das linhas restantes.
     private static String lerDados(BufferedReader fonte, String primeiraLinha) throws IOException {
         StringBuilder dados = new StringBuilder(primeiraLinha);
         String linha;
@@ -387,19 +400,19 @@ public class Main {
         return dados.toString();
     }
 
+    // Retorna o trecho da linha que vem antes do primeiro #.
     private static String semComentario(String linha) {
         int comentario = linha.indexOf('#');
         return comentario < 0 ? linha : linha.substring(0, comentario);
     }
 
     private static class Opcoes {
-
         String arquivo;
         int capacidade = CAPACIDADE_PADRAO;
         boolean otimizar;
         boolean estatisticas;
         boolean ajuda;
-
+        // Interpreta os argumentos da linha de comando e valida as opções de execução.
         Opcoes(String[] args) {
             for (int i = 0; i < args.length; i++) {
                 String opcao = args[i];
@@ -438,8 +451,10 @@ public class Main {
         }
     }
 
+    // Como executar com os argumentos
     private static void mostrarAjuda(PrintStream destino) {
         destino.println("Uso: java -cp build Main [opcoes] [arquivo|-]");
+        destino.println("=================== ARGS ===================");
         destino.println("  -h, --help       Exibe esta ajuda.");
         destino.println("  --optimize       Otimiza o bytecode antes de executar.");
         destino.println("  --stats          Exibe estatisticas da execucao.");
@@ -450,9 +465,8 @@ public class Main {
     }
 
     private static class ErroBytecode extends RuntimeException {
-
         private static final long serialVersionUID = 1L;
-
+        // Cria uma exceção com a mensagem de erro do interpretador.
         ErroBytecode(String mensagem) {
             super(mensagem);
         }
